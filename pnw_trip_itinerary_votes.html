@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PNW Trip Itinerary & Voting</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f9f8f6; color: #2c2c2a; line-height: 1.6; }
+    .container { max-width: 700px; margin: 0 auto; padding: 2rem 1rem; }
+    .header { margin-bottom: 2rem; }
+    .header h1 { font-size: 28px; font-weight: 500; margin-bottom: 0.5rem; color: #2c2c2a; }
+    .header p { font-size: 14px; color: #888780; }
+    .day-tabs { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 2rem; padding-bottom: 12px; border-bottom: 0.5px solid #d3d1c7; }
+    .day-tab { padding: 8px 12px; border: 0.5px solid #d3d1c7; border-radius: 8px; cursor: pointer; white-space: nowrap; font-size: 13px; background: transparent; color: #2c2c2a; transition: all 150ms; }
+    .day-tab:hover { background: #f1ede5; }
+    .day-tab.active { background: #378add; border-color: #378add; color: white; }
+    .day-card { background: white; border: 0.5px solid #d3d1c7; border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem; }
+    .day-header { display: flex; flex-direction: column; margin-bottom: 1rem; padding-bottom: 12px; border-bottom: 0.5px solid #d3d1c7; }
+    .day-date { font-size: 16px; font-weight: 500; color: #2c2c2a; margin-bottom: 4px; }
+    .day-info { font-size: 13px; color: #888780; }
+    .time-block { margin-bottom: 1.5rem; }
+    .time-header { font-size: 13px; font-weight: 500; color: #888780; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+    .activity { padding: 10px; background: #f1ede5; border-radius: 8px; margin-bottom: 8px; font-size: 14px; color: #2c2c2a; line-height: 1.5; }
+    .vote-header { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #e6f1fb; border-radius: 8px; cursor: pointer; user-select: none; transition: background 150ms; }
+    .vote-header:hover { background: #d4e8f7; }
+    .vote-header-left { flex: 1; }
+    .vote-header-title { font-weight: 500; color: #0c447c; font-size: 14px; margin-bottom: 4px; }
+    .vote-header-summary { font-size: 12px; color: #185fa5; opacity: 0.9; }
+    .vote-toggle { font-size: 16px; color: #0c447c; transition: transform 150ms; margin-left: 12px; }
+    .vote-toggle.expanded { transform: rotate(180deg); }
+    .vote-options { display: none; margin-top: 12px; padding-top: 12px; border-top: 0.5px solid rgba(55, 138, 221, 0.15); }
+    .vote-options.expanded { display: block; }
+    .hike-option { padding: 12px; border: 0.5px solid #d3d1c7; border-radius: 8px; background: white; margin-bottom: 10px; transition: all 150ms; }
+    .hike-option:hover { background: #f9f8f6; border-color: #b4b2a9; }
+    .hike-option.top-choice { border: 2px solid #378add; background: #e6f1fb; }
+    .hike-name { font-weight: 500; color: #2c2c2a; margin-bottom: 6px; font-size: 14px; }
+    .hike-option.top-choice .hike-name { color: #0c447c; }
+    .hike-meta { font-size: 12px; color: #888780; margin-bottom: 10px; }
+    .hike-option.top-choice .hike-meta { color: #185fa5; opacity: 0.85; }
+    .voter-buttons { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .voter-btn { padding: 4px 10px; font-size: 12px; border: 0.5px solid #d3d1c7; background: transparent; border-radius: 8px; cursor: pointer; color: #2c2c2a; transition: all 150ms; }
+    .voter-btn:hover { border-color: #b4b2a9; background: #f1ede5; }
+    .voter-btn.active { background: #e6f1fb; border-color: #378add; color: #0c447c; }
+    .vote-count { font-size: 12px; color: #888780; margin: 0; }
+    .hike-option.top-choice .vote-count { color: #185fa5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Pacific Northwest Adventure</h1>
+      <p>June 2–14, 2025 | Vote on hiking options</p>
+    </div>
+
+    <div class="day-tabs" id="dayTabs"></div>
+    <div id="dayContainer"></div>
+  </div>
+
+  <script>
+    const tripData = {
+      "Jun 2": {
+        day: 1,
+        type: "Arrival",
+        accommodation: "Hotel TBD (Seattle)",
+        morning: ["✈ En route to Seattle"],
+        afternoon: ["🗺 Arrive SEA-TAC — settle in, explore downtown Seattle"],
+        evening: ["🍽 Dinner — Pike Place / Capitol Hill / Belltown"]
+      },
+      "Jun 3": {
+        day: 2,
+        type: "Port Angeles",
+        accommodation: "Red Lion Hotel Port Angeles",
+        morning: ["📋 Checkout by 11 AM"],
+        afternoon: ["🚗 Drive: Seattle → Port Angeles (~2.5–3.5 hrs + Bainbridge Ferry)", "🥾 Afternoon hike options"],
+        evening: ["🌅 Sunset walk + 🍽 Dinner — waterfront (Next Door, Bella Italia)"],
+        hikes: "Jun 3"
+      },
+      "Jun 4": {
+        day: 3,
+        type: "Lake Crescent",
+        accommodation: "Red Lion Hotel Port Angeles",
+        morning: ["📋 No checkout — full day", "🥾 Early riser option: Cirque Rim to Sunrise Viewpoint"],
+        afternoon: ["🥾 Afternoon hike options", "🌅 Sunset at Lake Crescent"],
+        evening: ["🍽 Dinner — Port Angeles"],
+        hikes: "Jun 4"
+      },
+      "Jun 5": {
+        day: 4,
+        type: "Forks",
+        accommodation: "Airbnb Forks",
+        morning: ["📋 Checkout by 11 AM", "🚗 Drive: Port Angeles → Forks (~1.5–2.5 hrs via Hwy 101)", "🥾 Morning: Hall of Mosses / Rain Forest trails"],
+        afternoon: ["🥾 Afternoon: La Push coast options"],
+        evening: ["🍽 Dinner — Forks / Airbnb (Sully's, Pacific Pizza)"],
+        hikes: "Jun 5"
+      },
+      "Jun 6": {
+        day: 5,
+        type: "Lake Quinault",
+        accommodation: "Lake Quinault Lodge",
+        morning: ["📋 Checkout by 11 AM", "🚗 Drive: Forks → Lake Quinault (~2 hrs via Hwy 101 S)"],
+        afternoon: ["🥾 Quinault Rain Forest hike options"],
+        evening: ["🍽 Dinner — Lodge Restaurant (book in advance!) lakefront"],
+        hikes: "Jun 6"
+      },
+      "Jun 7": {
+        day: 6,
+        type: "Transit to Ashford",
+        accommodation: "Inn the Woods, Ashford",
+        morning: ["📋 Checkout by 11 AM", "🚗 Drive: Quinault → Ashford (~4 hrs via US-12 & SR-706)"],
+        afternoon: ["📋 Rest + lay out gear + confirm Jun 8 trail from Tab 2"],
+        evening: ["🍽 Dinner — Copper Creek Inn or Whittaker's Bunkhouse"],
+        hikes: null
+      },
+      "Jun 8": {
+        day: 7,
+        type: "Mount Rainier",
+        accommodation: "Inn the Woods, Ashford",
+        morning: ["📦 Pack lunch — Early Start to Paradise"],
+        afternoon: ["🥾 All-day hike options at Paradise / Rainier"],
+        evening: ["🏨 Return: Inn the Woods, Ashford"],
+        hikes: "Jun 8"
+      },
+      "Jun 9": {
+        day: 8,
+        type: "Mount Rainier",
+        accommodation: "Inn the Woods",
+        morning: ["📦 Pack snacks — Early Start", "🥾 Morning waterfall hike options"],
+        afternoon: ["🗺 Inspiration Point — scenic overlook by car (scenic overlook, no hike)"],
+        evening: ["🏨 Inn the Woods — last Rainier night", "🍽 Dinner — Ashford  |  Rest for long drive tomorrow"],
+        hikes: "Jun 9"
+      },
+      "Jun 10": {
+        day: 9,
+        type: "Transit to Granite Falls",
+        accommodation: "Rapid River Oasis, Granite Falls",
+        morning: ["📋 Checkout by 11 AM", "🚗 Drive: Ashford → Granite Falls (~4 hrs via I-5 N)"],
+        afternoon: ["🏨 Check-in: Rapid River Oasis, Granite Falls (3:00 PM)"],
+        evening: ["🍽 Dinner — Granite Falls  |  Celebrate the hike!"],
+        hikes: null
+      },
+      "Jun 11": {
+        day: 10,
+        type: "Mountain Loop",
+        accommodation: "Rapid River Oasis",
+        morning: ["📦 Pack lunch — Early Start", "🥾 Mt. Baker-Snoqualmie trail options"],
+        afternoon: [],
+        evening: ["📋 Rest + prep gear + confirm Jun 11 trail from Tab 2"],
+        hikes: "Jun 11"
+      },
+      "Jun 12": {
+        day: 11,
+        type: "Return to Seattle",
+        accommodation: "Seattle accommodation",
+        morning: ["📋 Checkout by 11 AM"],
+        afternoon: ["🚗 Drive: Granite Falls → Seattle (~2 hrs)"],
+        evening: ["🏨 Re-settle in Seattle — check in to accommodation"],
+        hikes: null
+      },
+      "Jun 13": {
+        day: 12,
+        type: "Seattle Explore",
+        accommodation: "Seattle accommodation",
+        morning: ["🗺 Explore Seattle — free morning (Pike Place, Capitol Hill, Waterfront)"],
+        afternoon: ["🗺 Space Needle, Chihuly Garden, Olympic Sculpture Park, Ballard Locks"],
+        evening: ["🎉 Final group dinner — celebrate the trip!"],
+        hikes: null
+      },
+      "Jun 14": {
+        day: 13,
+        type: "Departure",
+        accommodation: "Departure",
+        morning: ["✈ Depart SEA-TAC — allow 2–3 hrs before flight"],
+        afternoon: ["✈ In the air → New York"],
+        evening: [],
+        hikes: null
+      }
+    };
+
+    const hikeOptions = {
+      "Jun 3": [
+        { id: "h1", name: "Elwha Overlook & Old Lower Dam Rd", distance: "1.9 mi", time: "1 hr", difficulty: "Easy" },
+        { id: "h2", name: "Olympic Discovery Trail from Elwha", distance: "8.5 mi", time: "3.5 hrs", difficulty: "Moderate" },
+        { id: "h3", name: "Lake Angeles Trail", distance: "7.2 mi", time: "5.5 hrs", difficulty: "Strenuous" },
+        { id: "h4", name: "Olympic Discovery Trail (OAT)", distance: "23.3 mi", time: "11 hrs", difficulty: "Very Hard" },
+        { id: "h5", name: "OAT: Sequim to Port Angeles", distance: "16.6 mi", time: "6 hrs", difficulty: "Hard" },
+        { id: "h6", name: "Little River Trail", distance: "15.2 mi", time: "10.5 hrs", difficulty: "Very Hard" }
+      ],
+      "Jun 4": [
+        { id: "h7", name: "Cirque Rim to Sunrise Viewpoint", distance: "1.3 mi", time: "1 hr", difficulty: "Easy" },
+        { id: "h8", name: "Marymere Falls Trail", distance: "1.8 mi", time: "1 hr", difficulty: "Easy" },
+        { id: "h9", name: "Devil's Punchbowl via Spruce RR Trail", distance: "2.4 mi", time: "1 hr", difficulty: "Easy" },
+        { id: "h10", name: "Spruce Railroad Trail (full)", distance: "11.3 mi", time: "4.5 hrs", difficulty: "Moderate" },
+        { id: "h11", name: "Mount Storm King", distance: "4.4 mi", time: "3.5 hrs", difficulty: "Strenuous" },
+        { id: "h12", name: "Olympic Discovery Trail", distance: "23.3 mi", time: "11 hrs", difficulty: "Very Hard" }
+      ],
+      "Jun 5": [
+        { id: "h13", name: "Hall of Mosses + Spruce Nature Trail", distance: "1.0 mi", time: "1 hr", difficulty: "Easy" },
+        { id: "h14", name: "Spruce Nature Trail", distance: "1.4 mi", time: "1 hr", difficulty: "Easy" },
+        { id: "h15", name: "Mineral Creek Falls via Hoh River Trail", distance: "5.6 mi", time: "2 hrs", difficulty: "Moderate" },
+        { id: "h16", name: "La Push – Second Beach ★ Sunset", distance: "2.2 mi", time: "1.5 hrs", difficulty: "Easy-Moderate" },
+        { id: "h17", name: "La Push – Hole in the Wall", distance: "3.3 mi", time: "1.5 hrs", difficulty: "Moderate" }
+      ],
+      "Jun 6": [
+        { id: "h18", name: "Quinault Rain Forest Nature Trail", distance: "0.9 mi", time: "1 hr", difficulty: "Easy" },
+        { id: "h19", name: "Quinault Loop Trail", distance: "4.1 mi", time: "2 hrs", difficulty: "Easy-Moderate" }
+      ],
+      "Jun 8": [
+        { id: "h20", name: "Skyline Loop", distance: "5.7 mi", time: "3.5 hrs", difficulty: "Hard" },
+        { id: "h21", name: "Skyline, Glacier Vista & Golden Gate Loop", distance: "4.7 mi", time: "3 hrs", difficulty: "Hard" },
+        { id: "h22", name: "Skyline & Golden Gate Loop", distance: "3.9 mi", time: "2.5 hrs", difficulty: "Moderate" },
+        { id: "h23", name: "Mount Rainier Summit Route", distance: "16 mi", time: "12 hrs", difficulty: "Strenuous/Technical" },
+        { id: "h24", name: "Paradise Glacier Caves via Skyline", distance: "5.6 mi", time: "3.5 hrs", difficulty: "Moderate" },
+        { id: "h25", name: "Reflection Lakes via Mazama Ridge Loop", distance: "6.7 mi", time: "4 hrs", difficulty: "Moderate" },
+        { id: "h26", name: "Dead Horse Creek & Golden Gate Loop", distance: "5.2 mi", time: "3 hrs", difficulty: "Hard" },
+        { id: "h27", name: "Mildred Point & Comet Falls", distance: "6.8 mi", time: "4.5 hrs", difficulty: "Hard" },
+        { id: "h28", name: "Carter, Madcap & Narada Falls", distance: "5.7 mi", time: "3 hrs", difficulty: "Moderate" },
+        { id: "h29", name: "Rampart Ridge Loop", distance: "5.1 mi", time: "3 hrs", difficulty: "Moderate" }
+      ],
+      "Jun 9": [
+        { id: "h30", name: "Myrtle Falls", distance: "1.0 mi", time: "0.75 hrs", difficulty: "Moderate" },
+        { id: "h31", name: "Comet Falls", distance: "3.5 mi", time: "2.5 hrs", difficulty: "Hard" },
+        { id: "h32", name: "Narada Falls", distance: "0.2 mi", time: "0.25 hrs", difficulty: "Easy" },
+        { id: "h33", name: "Carter & Madcap Falls", distance: "2.5 mi", time: "1.5 hrs", difficulty: "Moderate" },
+        { id: "h34", name: "Wonderland Trail (segment)", distance: "3.3 mi", time: "1.5 hrs", difficulty: "Easy" }
+      ],
+      "Jun 11": [
+        { id: "h35", name: "Lake 22 Trail", distance: "6.1 mi", time: "3.5 hrs", difficulty: "Moderate" },
+        { id: "h36", name: "Pinnacle Lake Trail", distance: "4.3 mi", time: "2.5 hrs", difficulty: "Moderate" },
+        { id: "h37", name: "Mount Dickerman Trail", distance: "8.5 mi", time: "5.5 hrs", difficulty: "Hard" },
+        { id: "h38", name: "Gothic Basin Trail to Foggy Lake", distance: "9.6 mi", time: "6 hrs", difficulty: "Hard" },
+        { id: "h39", name: "Vesper Peak Trail", distance: "6.8 mi", time: "4.5 hrs", difficulty: "Strenuous" },
+        { id: "h40", name: "Gothic Peak", distance: "11 mi", time: "7 hrs", difficulty: "Strenuous" },
+        { id: "h41", name: "Goat Lake Trail", distance: "10.3 mi", time: "5 hrs", difficulty: "Moderate" }
+      ]
+    };
+
+    const voters = ["Victor", "Maria", "Angelica", "Brent", "Monica"];
+
+    function initVotes() {
+      if (!localStorage.getItem("pnwVotes")) {
+        const votes = {};
+        Object.keys(hikeOptions).forEach(date => {
+          votes[date] = {};
+          voters.forEach(voter => {
+            votes[date][voter] = null;
+          });
+        });
+        localStorage.setItem("pnwVotes", JSON.stringify(votes));
+      }
+    }
+
+    function saveVotes(votes) {
+      localStorage.setItem("pnwVotes", JSON.stringify(votes));
+    }
+
+    function getVotes() {
+      return JSON.parse(localStorage.getItem("pnwVotes")) || {};
+    }
+
+    function renderDayTabs() {
+      const container = document.getElementById("dayTabs");
+      container.innerHTML = "";
+      Object.keys(tripData).forEach((date, idx) => {
+        const tab = document.createElement("button");
+        tab.className = "day-tab" + (idx === 0 ? " active" : "");
+        tab.textContent = date;
+        tab.onclick = () => {
+          document.querySelectorAll(".day-tab").forEach(t => t.classList.remove("active"));
+          tab.classList.add("active");
+          renderDay(date);
+        };
+        container.appendChild(tab);
+      });
+    }
+
+    function renderDay(date) {
+      const data = tripData[date];
+      const votes = getVotes();
+      const container = document.getElementById("dayContainer");
+      container.innerHTML = "";
+
+      const card = document.createElement("div");
+      card.className = "day-card";
+
+      const header = document.createElement("div");
+      header.className = "day-header";
+      const dateDiv = document.createElement("div");
+      dateDiv.className = "day-date";
+      dateDiv.textContent = date;
+      const infoDiv = document.createElement("div");
+      infoDiv.className = "day-info";
+      infoDiv.textContent = `Day ${data.day} · ${data.type} · ${data.accommodation}`;
+      header.appendChild(dateDiv);
+      header.appendChild(infoDiv);
+      card.appendChild(header);
+
+      const timeBlocks = [
+        { label: "Morning", activities: data.morning },
+        { label: "Afternoon", activities: data.afternoon },
+        { label: "Evening", activities: data.evening }
+      ];
+
+      timeBlocks.forEach(block => {
+        if (block.activities.length === 0) return;
+        const blockDiv = document.createElement("div");
+        blockDiv.className = "time-block";
+        
+        const label = document.createElement("div");
+        label.className = "time-header";
+        label.textContent = `🕐 ${block.label}`;
+        blockDiv.appendChild(label);
+
+        block.activities.forEach(activity => {
+          const actDiv = document.createElement("div");
+          actDiv.className = "activity";
+          actDiv.textContent = activity;
+          blockDiv.appendChild(actDiv);
+        });
+
+        card.appendChild(blockDiv);
+      });
+
+      if (data.hikes && hikeOptions[data.hikes]) {
+        const blockDiv = document.createElement("div");
+        blockDiv.className = "time-block";
+
+        const trails = hikeOptions[data.hikes];
+        const trailCounts = {};
+        trails.forEach(t => trailCounts[t.id] = 0);
+        
+        voters.forEach(voter => {
+          const voteId = votes[data.hikes] ? votes[data.hikes][voter] : null;
+          if (voteId && trailCounts.hasOwnProperty(voteId)) {
+            trailCounts[voteId]++;
+          }
+        });
+
+        const maxVotes = Math.max(...Object.values(trailCounts), 0);
+        const topTrail = Object.entries(trailCounts).find(([id, count]) => count === maxVotes && maxVotes > 0);
+        const topTrailId = topTrail ? topTrail[0] : null;
+        const topTrailName = topTrailId ? trails.find(t => t.id === topTrailId)?.name : null;
+
+        const header = document.createElement("div");
+        header.className = "vote-header";
+        header.style.cursor = "pointer";
+        header.setAttribute("data-date", data.hikes);
+
+        const headerLeft = document.createElement("div");
+        headerLeft.className = "vote-header-left";
+        const titleDiv = document.createElement("div");
+        titleDiv.className = "vote-header-title";
+        titleDiv.textContent = "Vote on today's hike";
+        headerLeft.appendChild(titleDiv);
+        
+        const summaryDiv = document.createElement("div");
+        summaryDiv.className = "vote-header-summary";
+        if (topTrailName) {
+          summaryDiv.textContent = `Leading: ${topTrailName.substring(0, 40)}${topTrailName.length > 40 ? "..." : ""}`;
+        } else {
+          summaryDiv.textContent = "No votes yet";
+        }
+        headerLeft.appendChild(summaryDiv);
+        header.appendChild(headerLeft);
+
+        const toggle = document.createElement("div");
+        toggle.className = "vote-toggle";
+        toggle.textContent = "▼";
+        header.appendChild(toggle);
+
+        header.onclick = () => {
+          toggle.classList.toggle("expanded");
+          options.classList.toggle("expanded");
+        };
+
+        blockDiv.appendChild(header);
+
+        const options = document.createElement("div");
+        options.className = "vote-options";
+
+        trails.forEach(trail => {
+          const voteCount = trailCounts[trail.id] || 0;
+          const isTopChoice = trail.id === topTrailId;
+          
+          const option = document.createElement("div");
+          option.className = "hike-option" + (isTopChoice ? " top-choice" : "");
+          
+          const name = document.createElement("div");
+          name.className = "hike-name";
+          name.textContent = trail.name;
+          option.appendChild(name);
+
+          const meta = document.createElement("div");
+          meta.className = "hike-meta";
+          meta.textContent = `${trail.distance} · ${trail.time} · ${trail.difficulty}`;
+          option.appendChild(meta);
+
+          const voterButtons = document.createElement("div");
+          voterButtons.className = "voter-buttons";
+          voters.forEach(voter => {
+            const btn = document.createElement("button");
+            btn.className = "voter-btn" + (votes[data.hikes] && votes[data.hikes][voter] === trail.id ? " active" : "");
+            btn.textContent = voter.charAt(0);
+            btn.title = voter;
+            btn.onclick = (e) => {
+              e.stopPropagation();
+              const currentVotes = getVotes();
+              currentVotes[data.hikes][voter] = currentVotes[data.hikes][voter] === trail.id ? null : trail.id;
+              saveVotes(currentVotes);
+              renderDay(date);
+            };
+            voterButtons.appendChild(btn);
+          });
+          option.appendChild(voterButtons);
+
+          const voteCount_div = document.createElement("div");
+          voteCount_div.className = "vote-count";
+          voteCount_div.textContent = `${voteCount} ${voteCount === 1 ? "vote" : "votes"}`;
+          option.appendChild(voteCount_div);
+
+          options.appendChild(option);
+        });
+
+        blockDiv.appendChild(options);
+        card.appendChild(blockDiv);
+      }
+
+      container.appendChild(card);
+    }
+
+    initVotes();
+    renderDayTabs();
+    renderDay("Jun 2");
+  </script>
+</body>
+</html>
